@@ -1,3 +1,16 @@
+"""telegram.py
+
+Purpose:
+    Encapsulate raw Telegram Bot API HTTP calls behind typed async helpers.
+
+Depends on:
+    - httpx.AsyncClient
+
+Do not import from:
+    - MCP tool modules
+    - tests
+"""
+
 from __future__ import annotations
 
 from os import PathLike
@@ -5,13 +18,13 @@ from typing import Any
 
 import httpx
 
-BASE = "https://api.telegram.org/bot{token}/{method}"
-FILE_BASE = "https://api.telegram.org/file/bot{token}/{file_path}"
+TELEGRAM_API_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/{method}"
+TELEGRAM_FILE_URL_TEMPLATE: str = "https://api.telegram.org/file/bot{token}/{file_path}"
 UploadSource = str | tuple[str, bytes | PathLike[str] | Any, str | None]
 
 
 def _method_url(token: str, method: str) -> str:
-    return BASE.format(token=token, method=method)
+    return TELEGRAM_API_URL_TEMPLATE.format(token=token, method=method)
 
 
 def _compact_payload(**kwargs: Any) -> dict[str, Any]:
@@ -37,12 +50,12 @@ async def _post_form(
     client: httpx.AsyncClient,
     token: str,
     method: str,
-    data: dict[str, Any] | None = None,
+    form_fields: dict[str, Any] | None = None,
     files: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     response = await client.post(
         _method_url(token, method),
-        data=data,
+        data=form_fields,
         files=files,
     )
     response.raise_for_status()
@@ -139,18 +152,18 @@ async def _send_media(
     caption: str | None = None,
     reply_to: int | None = None,
 ) -> dict[str, Any]:
-    data = _compact_payload(
+    form_fields = _compact_payload(
         chat_id=chat_id,
         caption=caption,
         reply_to_message_id=reply_to,
     )
 
     if isinstance(source, str):
-        data[media_field] = source
-        return await _post_form(client, token, method, data=data)
+        form_fields[media_field] = source
+        return await _post_form(client, token, method, form_fields=form_fields)
 
     files = {media_field: source}
-    return await _post_form(client, token, method, data=data, files=files)
+    return await _post_form(client, token, method, form_fields=form_fields, files=files)
 
 
 async def send_photo(
@@ -240,6 +253,8 @@ async def download_file(
     token: str,
     file_path: str,
 ) -> bytes:
-    response = await client.get(FILE_BASE.format(token=token, file_path=file_path))
+    response = await client.get(
+        TELEGRAM_FILE_URL_TEMPLATE.format(token=token, file_path=file_path)
+    )
     response.raise_for_status()
     return response.content

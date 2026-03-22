@@ -1,1 +1,1 @@
-"""Telegram MCP tool package."""
+"""Telegram MCP tool modules."""

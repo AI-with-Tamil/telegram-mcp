@@ -1,1 +1,1 @@
-"""Telegram HTTP client package."""
+"""Telegram HTTP client helpers."""
